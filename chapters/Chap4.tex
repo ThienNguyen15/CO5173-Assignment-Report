@@ -1,14 +1,14 @@
 % =============================================================================
-% CHƯƠNG 4 — PHÁT TRIỂN ỨNG DỤNG MARKETING COMMAND CENTER VÀ KHAI THÁC DỮ LIỆU
+% CHƯƠNG 4: PHÁT TRIỂN ỨNG DỤNG MARKETING COMMAND CENTER VÀ KHAI THÁC DỮ LIỆU
 % Nội dung đối chiếu với repo marketpulse-360 @ dbe614b và docs/runbooks/story-demo.md.
 % =============================================================================
 
-Dữ liệu chỉ tạo ra giá trị khi đến được tay người ra quyết định. Chương này trình bày cách MarketPulse 360 đưa kết quả của đường ống tới người dùng qua ứng dụng \emph{Marketing Command Center}: kiến trúc phục vụ, thiết kế cơ sở dữ liệu vận hành, và kết quả khai thác thực tế cho từng yêu cầu nghiệp vụ trên bộ dữ liệu story-demo.
+Chương này trình bày kiến trúc tầng phục vụ, thiết kế cơ sở dữ liệu vận hành và kết quả khai thác ứng dụng \emph{Marketing Command Center} cho từng yêu cầu nghiệp vụ trên bộ dữ liệu story-demo.
 
 \section{Kiến trúc ứng dụng}
 \label{sec:c4-kien-truc}
 
-Ứng dụng gồm giao diện Next.js~\cite{nextjsdocs}, một proxy nội bộ và tầng API FastAPI~\cite{fastapidocs} (Hình~\ref{fig:app-architecture}). Trình duyệt không bao giờ gọi thẳng vào API: mọi lời gọi đi qua route \texttt{/api/v1/*} của Next.js, nơi chỉ chuyển tiếp cookie phiên, header \texttt{Origin} và kiểu nội dung. FastAPI chịu trách nhiệm xác thực, phân quyền và truy vấn ba nhóm kho dữ liệu tách biệt.
+Ứng dụng gồm giao diện Next.js~\cite{nextjsdocs}, một proxy nội bộ và tầng API FastAPI~\cite{fastapidocs} (Hình~\ref{fig:app-architecture}). Mọi yêu cầu từ trình duyệt đều đi qua route proxy \texttt{/api/v1/*} của Next.js, trong đó chỉ chuyển tiếp cookie phiên, header \texttt{Origin} và kiểu nội dung. FastAPI chịu trách nhiệm xác thực, phân quyền và truy vấn ba nhóm kho dữ liệu tách biệt.
 
 \begin{figure}[H]
     \centering
@@ -19,15 +19,15 @@ Dữ liệu chỉ tạo ra giá trị khi đến được tay người ra quyế
 
 \subsection{API FastAPI và ghim phiên bản đọc}
 \label{sec:c4-api}
-Tầng API cung cấp 41 route, gồm các nhóm bảng điều khiển, phân tích hành trình, vòng đời khách hàng, insight, vận hành và xác thực. Mỗi request đọc số liệu đã kiểm chứng đều \emph{ghim} một bản phát hành: API tra \texttt{publication\_journal} lấy bản có \texttt{generation} lớn nhất, rồi dùng đúng CSDL \texttt{mp\_release\_*} của bản đó cho mọi truy vấn trong request. Nhờ vậy, nếu một bản phát hành mới được công bố giữa chừng, người dùng vẫn nhận được kết quả nhất quán từ một bản duy nhất. Mọi phản hồi đều kèm thông tin nguồn gốc (mã release, ngày dữ liệu) để giao diện hiển thị độ tươi của số liệu. Số tiền được truyền dưới dạng chuỗi số nguyên để tránh sai số dấu phẩy động.
+Tầng API cung cấp \num{41} route, gồm các nhóm bảng điều khiển, phân tích hành trình, vòng đời khách hàng, insight, vận hành và xác thực. Mỗi request đọc số liệu đã kiểm chứng đều \emph{ghim} một bản phát hành. Cụ thể, API tra \texttt{publication\_journal} để lấy bản có \texttt{generation} lớn nhất, rồi dùng đúng CSDL \texttt{mp\_release\_*} của bản đó cho mọi truy vấn trong request. Nhờ vậy, nếu một bản phát hành mới được công bố giữa chừng, người dùng vẫn nhận được kết quả nhất quán từ một bản duy nhất. Mọi phản hồi đều kèm thông tin nguồn gốc (mã release, ngày dữ liệu) để giao diện hiển thị độ tươi của số liệu. Số tiền được truyền dưới dạng chuỗi số nguyên để tránh sai số dấu phẩy động.
 
 \subsection{Tiến trình nền cho dữ liệu trực tiếp}
 \label{sec:c4-workers}
-Ba tiến trình nền bổ sung dữ liệu cho ứng dụng. \texttt{campaign-worker} đọc topic \texttt{marketing.gold.campaign-metrics.v1} và nạp vào \texttt{marketpulse\_live.campaign\_snapshots}; \texttt{live-events-worker} đọc \texttt{marketing.clean.customer-events.v1} và nạp vào \texttt{marketpulse\_live.events}. Cả hai dùng chế độ \texttt{read\_committed} và commit offset thủ công sau khi ghi thành công, nên một lần gửi lại chỉ trùng về vị trí và được loại theo khóa \texttt{(partition, offset)}. Tiến trình \texttt{journey-publish} chạy một lần cho mỗi release: nó đọc \texttt{silver.customer\_events} tại đúng snapshot đã ghim, chỉ giữ sự kiện có đồng thuận và không thuộc phiên bot, thay \texttt{profile\_key} bằng bút danh \texttt{profile\_ref} rồi ghi vào CSDL sidecar \texttt{mp\_journey\_*}.
+Ba tiến trình nền bổ sung dữ liệu cho ứng dụng. Tiến trình \texttt{campaign-worker} đọc topic \texttt{marketing.gold.campaign-metrics.v1} và nạp vào \texttt{marketpulse\_live.campaign\_snapshots}. Tiến trình \texttt{live-events-worker} đọc \texttt{marketing.clean.customer-events.v1} và nạp vào \texttt{marketpulse\_live.events}. Cả hai dùng chế độ \texttt{read\_committed} và commit offset thủ công sau khi ghi thành công, nên một lần gửi lại chỉ trùng về vị trí và được loại theo khóa \texttt{(partition, offset)}. Tiến trình \texttt{journey-publish} chạy một lần cho mỗi release. Tiến trình này đọc \texttt{silver.customer\_events} tại đúng snapshot đã ghim, chỉ giữ sự kiện có đồng thuận và không thuộc phiên bot, thay \texttt{profile\_key} bằng mã giả danh \texttt{profile\_ref} rồi ghi vào CSDL sidecar \texttt{mp\_journey\_*}.
 
 \subsection{Xác thực, phân quyền và kiểm toán}
 \label{sec:c4-rbac}
-Ứng dụng không có tài khoản mặc định và không có công tắc tắt xác thực. Tài khoản do quản trị viên tạo bằng dòng lệnh; mật khẩu chỉ được lưu dưới dạng băm scrypt có salt ngẫu nhiên. Khi đăng nhập, máy chủ cấp một token ngẫu nhiên 32 byte trong cookie \texttt{HttpOnly}, \texttt{SameSite=Strict}; cơ sở dữ liệu chỉ lưu SHA-256 của token, với thời hạn tuyệt đối 8 giờ. Đăng nhập sai quá 5 lần trong 15 phút sẽ bị chặn tạm thời. Ba vai trò được phân cấp rõ ràng:
+Ứng dụng không có tài khoản mặc định và không hỗ trợ cơ chế bỏ qua xác thực. Tài khoản do quản trị viên tạo bằng dòng lệnh, và mật khẩu chỉ được lưu dưới dạng băm bằng scrypt kèm salt ngẫu nhiên. Khi đăng nhập, máy chủ cấp một token ngẫu nhiên \num{32} byte trong cookie \texttt{HttpOnly}, \texttt{SameSite=Strict}. Cơ sở dữ liệu chỉ lưu SHA-256 của token, với thời hạn tuyệt đối \num{8} giờ. Đăng nhập sai quá \num{5} lần trong \num{15} phút sẽ bị chặn tạm thời. Ba vai trò được phân cấp như sau:
 
 \begin{itemize}
     \item \texttt{viewer}: xem các bảng điều khiển tổng hợp, phễu, phân bổ, cohort, cảnh báo và mô phỏng chỉ đọc;
@@ -35,29 +35,29 @@ Ba tiến trình nền bổ sung dữ liệu cho ứng dụng. \texttt{campaign-
     \item \texttt{admin}: thêm quyền xem sức khỏe hệ thống, chạy kiểm chứng chất lượng và quản lý tài khoản.
 \end{itemize}
 
-Kiểm tra quyền diễn ra ở máy chủ \emph{trước} mọi truy vấn dữ liệu. Mọi quyết định truy cập được ghi vào bảng \texttt{access\_audit} chỉ cho phép thêm mới; một trigger sẽ từ chối mọi lệnh \texttt{UPDATE} và \texttt{DELETE}.
+Kiểm tra quyền diễn ra ở máy chủ \emph{trước} mọi truy vấn dữ liệu. Mọi quyết định truy cập được ghi vào bảng \texttt{access\_audit} chỉ cho phép thêm mới, trong đó một trigger từ chối mọi lệnh \texttt{UPDATE} và \texttt{DELETE}.
 
 \section{Cơ sở dữ liệu vận hành}
 \label{sec:c4-csdl-van-hanh}
 
-Dữ liệu do người dùng ứng dụng tạo ra (tài khoản, cấu hình, quy tắc, phân đoạn) có bản chất giao dịch: cần ràng buộc chặt, cập nhật có kiểm soát phiên bản và nhật ký bất biến. Phần này vì vậy được đặt trên PostgreSQL 17.6~\cite{postgresdocs}, tách hẳn khỏi kho phân tích.
+Dữ liệu do người dùng ứng dụng tạo ra (tài khoản, cấu hình, quy tắc, phân đoạn) có bản chất giao dịch, nên cần ràng buộc chặt, cập nhật có kiểm soát phiên bản và nhật ký bất biến. Vì vậy, phần dữ liệu này được đặt trên PostgreSQL 17.6~\cite{postgresdocs}, tách hẳn khỏi kho phân tích.
 
 \subsection{Lược đồ marketpulse\_app (PostgreSQL)}
 \label{sec:c4-pg-app}
-Lược đồ \texttt{marketpulse\_app} có 12 bảng, chia thành bốn nhóm (Hình~\ref{fig:schema-postgres} và Hình~\ref{fig:schema-postgres-2}):
+Lược đồ \texttt{marketpulse\_app} có \num{12} bảng, chia thành bốn nhóm (Hình~\ref{fig:schema-postgres} và Hình~\ref{fig:schema-postgres-2}):
 
 \begin{itemize}
-    \item \textbf{Bảo mật:} \texttt{auth\_users}, \texttt{auth\_sessions} (khóa ngoại tới người dùng), \texttt{login\_failures} (bộ đếm theo cửa sổ 15 phút) và \texttt{access\_audit} (nhật ký bất biến).
+    \item \textbf{Bảo mật:} \texttt{auth\_users}, \texttt{auth\_sessions} (khóa ngoại tới người dùng), \texttt{login\_failures} (bộ đếm theo cửa sổ \num{15} phút) và \texttt{access\_audit} (nhật ký bất biến).
     \item \textbf{Phân đoạn khách hàng:} \texttt{segments} giữ phiên bản hiện hành, mỗi lần sửa sinh một dòng mới trong \texttt{segment\_revisions} (khóa chính kép \texttt{(segment\_id, version)}, bất biến nhờ trigger). Phân đoạn và phiên bản đầu tiên được ghi trong cùng một giao dịch, nên mỗi phân đoạn luôn có ít nhất một phiên bản.
     \item \textbf{Ngân sách và cảnh báo:} \texttt{campaign\_settings}, \texttt{alert\_rules}, \texttt{alert\_evaluations} và \texttt{alert\_occurrences}. Khóa \texttt{evaluation\_key} là SHA-256 của quy tắc, phiên bản, cửa sổ thời gian và release, nên một lần đánh giá chạy lại không tạo cảnh báo trùng.
-    \item \textbf{Vận hành:} \texttt{quality\_reports} lưu kết quả kiểm chứng (bất biến) và \texttt{ops\_state} là bảng một dòng.
+    \item \textbf{Vận hành:} \texttt{quality\_reports} lưu kết quả kiểm chứng (bất biến) và \texttt{ops\_state} là bảng đơn dòng (singleton).
 \end{itemize}
 
-Đáng chú ý, \texttt{campaign\_id} trong cấu hình và quy tắc cảnh báo \emph{không} là khóa ngoại: chiến dịch nằm trong kho phân tích ClickHouse, nên API kiểm tra chiến dịch có tồn tại trong release đang phục vụ trước khi ghi. Các thao tác ghi dùng khóa lạc quan theo cột \texttt{version} để hai người cùng sửa không ghi đè lẫn nhau.
+Đáng chú ý, \texttt{campaign\_id} trong cấu hình và quy tắc cảnh báo \emph{không} là khóa ngoại, vì chiến dịch nằm trong kho phân tích ClickHouse. Do đó, API kiểm tra chiến dịch có tồn tại trong release đang phục vụ trước khi ghi. Các thao tác ghi dùng khóa lạc quan theo cột \texttt{version} để hai người cùng sửa không ghi đè lẫn nhau.
 
 \subsection{Lược đồ marketpulse\_ops (PostgreSQL)}
 \label{sec:c4-pg-ops}
-Lược đồ \texttt{marketpulse\_ops} nằm trên một instance PostgreSQL riêng của khối batch và gồm 4 bảng sổ cái của quy trình công bố. \texttt{preparations} lưu phiếu chuẩn bị bất biến; \texttt{publications} và \texttt{certified\_bundles} có quan hệ 1--0..1 với \texttt{preparations} qua khóa ngoại thật; \texttt{attempts} đếm số lần thử theo giai đoạn và được tham chiếu mềm, vì lần thử đầu tiên được cấp \emph{trước} khi phiếu chuẩn bị tồn tại.
+Lược đồ \texttt{marketpulse\_ops} nằm trên một instance PostgreSQL riêng của khối batch và gồm \num{4} bảng sổ cái của quy trình công bố. Bảng \texttt{preparations} lưu biên nhận chuẩn bị bất biến. Hai bảng \texttt{publications} và \texttt{certified\_bundles} có quan hệ 1:0..1 với \texttt{preparations} qua khóa ngoại thật. Bảng \texttt{attempts} đếm số lần thử theo giai đoạn và được tham chiếu logic (không ràng buộc khóa ngoại), vì lần thử đầu tiên được cấp \emph{trước} khi biên nhận chuẩn bị tồn tại.
 
 \begin{figure}[!htbp]
     \centering
@@ -69,13 +69,13 @@ Lược đồ \texttt{marketpulse\_ops} nằm trên một instance PostgreSQL ri
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{chapters/Pics/schema-postgres-2.png}
-    \caption[Lược đồ quan hệ PostgreSQL (phần 2): kiểm toán truy cập, kết quả cảnh báo và sổ cái công bố]{Lược đồ quan hệ PostgreSQL (phần 2): kiểm toán truy cập, kết quả cảnh báo và sổ cái công bố. Khóa ngoại sang phần 1: \texttt{alert\_evaluations} tới \texttt{alert\_rules}; \texttt{publications} và \texttt{certified\_bundles} tới \texttt{preparations}}
+    \caption[Lược đồ quan hệ PostgreSQL (phần 2): kiểm toán truy cập, kết quả cảnh báo và sổ cái công bố]{Lược đồ quan hệ PostgreSQL (phần 2): kiểm toán truy cập, kết quả cảnh báo và sổ cái công bố. Quan hệ sang phần 1: \texttt{publications} và \texttt{certified\_bundles} có khóa ngoại tới \texttt{preparations}; \texttt{alert\_evaluations} tham chiếu \texttt{alert\_rules} qua \texttt{rule\_id} trong trường \texttt{evidence} (không ràng buộc khóa ngoại). Khóa \texttt{evaluation\_key} của \texttt{alert\_occurrences} đồng thời là khóa ngoại tới \texttt{alert\_evaluations} (quan hệ 1:0..1)}
     \label{fig:schema-postgres-2}
 \end{figure}
 
 \subsection{Các bảng phục vụ trên ClickHouse}
 \label{sec:c4-clickhouse}
-Ngoài các CSDL release, ClickHouse còn chứa ba nhóm bảng phục vụ ứng dụng (Hình~\ref{fig:schema-clickhouse} và Hình~\ref{fig:schema-clickhouse-2}). \texttt{marketpulse\_serving.publication\_journal} là nhật ký chỉ ghi thêm, phản chiếu bảng \texttt{publications} của sổ cái; \texttt{journey\_publications} ghi nhận CSDL hành trình của từng release. Trong CSDL sidecar, bảng \texttt{events} lưu hành trình đã ẩn danh và view \texttt{paid\_touches} chọn click trả phí đầu tiên cho mỗi cặp \texttt{(profile\_ref, click\_id)}. Kho \texttt{marketpulse\_live} gồm \texttt{campaign\_snapshots} (MergeTree), \texttt{events} (ReplacingMergeTree theo \texttt{(partition, offset)}) và hai bảng một dòng ghim định danh nguồn Kafka: nếu cụm Kafka hoặc topic bị thay đổi, worker từ chối ghi thay vì trộn hai nguồn.
+Ngoài các CSDL release, ClickHouse còn chứa ba nhóm bảng phục vụ ứng dụng (Hình~\ref{fig:schema-clickhouse} và Hình~\ref{fig:schema-clickhouse-2}). Bảng \texttt{marketpulse\_serving.publication\_journal} là nhật ký chỉ ghi thêm, đồng bộ bản sao từ bảng \texttt{publications} của sổ cái. Bảng \texttt{journey\_publications} ghi nhận CSDL hành trình của từng release. Trong CSDL sidecar, bảng \texttt{events} lưu hành trình đã ẩn danh và view \texttt{paid\_touches} chọn click trả phí đầu tiên cho mỗi cặp \texttt{(profile\_ref, click\_id)}. Kho \texttt{marketpulse\_live} gồm \texttt{campaign\_snapshots} (MergeTree), \texttt{events} (ReplacingMergeTree theo \texttt{(partition, offset)}) và hai bảng đơn dòng (singleton) ghim định danh nguồn Kafka. Nếu cụm Kafka hoặc topic bị thay đổi, worker từ chối ghi nhằm tránh trộn dữ liệu từ hai nguồn khác nhau.
 
 \begin{figure}[!htbp]
     \centering
@@ -98,9 +98,9 @@ Kết quả trong phần này được đo trên release \texttt{109a2372\ldots}
 
 \subsection{Tổng quan giao diện}
 \label{sec:c4-tong-quan-ui}
-Giao diện được tổ chức thành 10 không gian làm việc, mỗi không gian phục vụ một nhóm câu hỏi (Bảng~\ref{tab:workspaces}). Nguyên tắc thiết kế xuyên suốt là \emph{trung thực về dữ liệu}: số liệu trực tiếp được gắn nhãn tạm thời và không bao giờ cộng với số liệu đã kiểm chứng; khi thiếu dữ liệu, giao diện hiển thị ``không có dữ liệu'' thay vì số 0; ngày tháng ghi rõ múi giờ.
+Giao diện được tổ chức thành \num{10} không gian làm việc, mỗi không gian phục vụ một nhóm câu hỏi (Bảng~\ref{tab:workspaces}). Giao diện được thiết kế theo nguyên tắc minh bạch trạng thái và nguồn gốc dữ liệu. Cụ thể, số liệu trực tiếp luôn có nhãn tạm thời, hiển thị tách biệt và không cộng gộp với số liệu đã kiểm chứng, các ô khuyết dữ liệu hiển thị rõ trạng thái ``không có dữ liệu'' thay vì mặc định bằng \num{0}, đồng thời mọi mốc thời gian đều kèm múi giờ.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering
 \caption{Các không gian làm việc của Marketing Command Center}
 \label{tab:workspaces}
@@ -116,9 +116,9 @@ Ad Performance & \texttt{/ads} & Chi phí, click, ROAS theo nền tảng và chi
 Analysis & \texttt{/analysis} & Phễu chuyển đổi, so sánh mô hình phân bổ, hành trình mẫu \\
 Customers & \texttt{/customers} & Customer 360, dòng thời gian, phân đoạn, cohort, cơ hội và rủi ro \\
 Email & \texttt{/email} & Số email đã gửi, đã nhận, được mở, được click, số lượt hủy đăng ký, số người nhận, tỷ lệ mở và click theo tháng \\
-Insights & \texttt{/insights} & Nhịp hoạt động theo giờ, giá trị đơn hàng, kênh, khách hàng trung thành \\
+Insights & \texttt{/insights} & Mức độ hoạt động theo khung giờ, giá trị đơn hàng, kênh, khách hàng trung thành \\
 Products & \texttt{/products} & Doanh thu theo ngành hàng và thiết bị \\
-Geography & \texttt{/geography} & Doanh thu ròng theo 13 tỉnh/thành phố trên bản đồ Việt Nam \\
+Geography & \texttt{/geography} & Doanh thu ròng theo \num{13} thành phố trên bản đồ Việt Nam \\
 Data Health & \texttt{/operations} & Sức khỏe hệ thống, kiểm chứng chất lượng, lineage, kiểm toán \\
 \bottomrule
 \end{tabularx}
@@ -134,7 +134,7 @@ Data Health & \texttt{/operations} & Sức khỏe hệ thống, kiểm chứng c
 
 \subsection{Phân bổ doanh thu (BR-01)}
 \label{sec:c4-br01}
-Trong 20 tháng lịch sử, bốn nền tảng ghi nhận \num{2614669} lượt hiển thị, \num{227830} click và tổng chi phí \num{1339776177}~VND. Hình~\ref{fig:channels} đặt cạnh nhau tỷ trọng chi phí và tỷ trọng doanh thu gộp của từng nền tảng. Doanh thu ở đây được ghi nhận theo chiến dịch của click quảng cáo trả phí gắn trên chính đơn hàng (click của phiên mua hàng, hoặc click trả phí gần nhất trong 7 ngày trước đó), không theo mô hình First-Touch, Last-Touch hay Linear. Bốn nền tảng được ghi nhận tổng cộng \num{65,20}~tỷ VND trên \num{29059} đơn; \num{8,29}~tỷ VND còn lại (11,3\% doanh thu gộp, \num{3715} đơn) thuộc các đơn không có click trả phí nào trong 7 ngày trước khi mua nên không gắn với nền tảng nào. Shopee Ads chỉ chiếm 18,7\% chi phí nhưng mang về 31,5\% doanh thu gộp (\num{20,54}~tỷ VND từ \num{9158} đơn), trong khi Google Ads chiếm tỷ trọng chi phí lớn nhất (29,7\%) nhưng chỉ đóng góp 22,5\% doanh thu. Đây chính là loại phát hiện mà báo cáo riêng của từng nền tảng không thể đưa ra, và là cơ sở để \shCMO{} xem xét chuyển ngân sách. Trước khi quyết định, màn hình Analysis cho phép xem cùng phần doanh thu này được ba mô hình phân bổ ghi nhận khác nhau ra sao.
+Trong \num{20} tháng lịch sử, bốn nền tảng ghi nhận \num{2614669} lượt hiển thị, \num{227830} click và tổng chi phí \num{1339776177}~VND. Hình~\ref{fig:channels} đặt cạnh nhau tỷ trọng chi phí và tỷ trọng doanh thu gộp của từng nền tảng. Doanh thu ở đây được ghi nhận theo chiến dịch của click quảng cáo trả phí gắn trên chính đơn hàng (click của phiên mua hàng, hoặc click trả phí gần nhất trong \num{7} ngày trước đó), độc lập với ba mô hình First-Touch, Last-Touch và Linear. Bốn nền tảng được ghi nhận tổng cộng \num{65,20}~tỷ VND trên \num{29059} đơn. Phần \num{8,29}~tỷ VND còn lại (\num{11.3}\% doanh thu gộp, \num{3715} đơn) thuộc các đơn không có click trả phí nào trong \num{7} ngày trước khi mua nên không gắn với nền tảng nào. Shopee Ads chỉ chiếm \num{18.7}\% chi phí nhưng mang về \num{31.5}\% doanh thu gộp (\num{20,54}~tỷ VND từ \num{9158} đơn), trong khi Google Ads chiếm tỷ trọng chi phí lớn nhất (\num{29.7}\%) nhưng chỉ đóng góp \num{22.5}\% doanh thu. So sánh chéo này giúp \shCMO{} nhận diện chênh lệch hiệu quả giữa các kênh (thông tin mà báo cáo đơn lẻ của từng nền tảng không cung cấp), làm cơ sở cân nhắc điều chỉnh ngân sách. Trước khi quyết định, màn hình Analysis cho phép xem cùng phần doanh thu này được ba mô hình phân bổ ghi nhận khác nhau ra sao.
 
 \begin{figure}[H]
 \centering
@@ -142,8 +142,8 @@ Trong 20 tháng lịch sử, bốn nền tảng ghi nhận \num{2614669} lượt
 \begin{tikzpicture}
 \begin{axis}[
     name=left, xbar, width=0.43\textwidth, height=5.2cm, bar width=9pt,
-    xmin=0, xmax=36, xlabel={Tỷ trọng chi phí (\%)},
-    ytick={1,2,3,4}, yticklabels={Shopee,TikTok,Meta,Google}, 
+    xmin=0, xmax=38, xlabel={Tỷ trọng chi phí (\%)},
+    ytick={1,2,3,4}, yticklabels={Shopee,TikTok,Meta,Google},
     nodes near coords, nodes near coords align={horizontal},
     every node near coord/.append style={font=\scriptsize},
     tick label style={font=\footnotesize}, label style={font=\footnotesize},
@@ -153,7 +153,7 @@ Trong 20 tháng lịch sử, bốn nền tảng ghi nhận \num{2614669} lượt
 \begin{axis}[
     at={(left.outer east)}, anchor=outer west, xshift=1cm,
     xbar, width=0.43\textwidth, height=5.2cm, bar width=9pt,
-    xmin=0, xmax=36, xlabel={Tỷ trọng doanh thu gộp (\%)},
+    xmin=0, xmax=38, xlabel={Tỷ trọng doanh thu gộp (\%)},
     ytick={1,2,3,4}, yticklabels={Shopee,TikTok,Meta,Google},
     nodes near coords, nodes near coords align={horizontal},
     every node near coord/.append style={font=\scriptsize},
@@ -166,9 +166,9 @@ Trong 20 tháng lịch sử, bốn nền tảng ghi nhận \num{2614669} lượt
 \label{fig:channels}
 \end{figure}
 
-\subsection{Giám sát, cảnh báo và ngân sách (BR-02 -- BR-05)}
+\subsection{Giám sát, cảnh báo và ngân sách (BR-02--BR-05)}
 \label{sec:c4-br02-05}
-Trong khi lịch sử dừng ở 31/08/2026, luồng tháng 09/2026 tiếp tục chảy vào màn hình Live View. Để kiểm tra số liệu trực tiếp có đáng tin hay không, nhóm đối chiếu màn hình với file nguồn tại cùng thời điểm phát lại (Bảng~\ref{tab:live-check}): sau khi khử trùng, lọc đồng thuận và loại phiên bot, hai bên khớp tuyệt đối.
+Trong khi lịch sử dừng ở 31/08/2026, luồng tháng 09/2026 tiếp tục được cập nhật lên màn hình Live View. Để kiểm tra độ tin cậy của số liệu trực tiếp, nhóm đối chiếu màn hình với file nguồn tại cùng thời điểm phát lại (Bảng~\ref{tab:live-check}). Sau khi khử trùng, lọc đồng thuận và loại phiên bot, hai bên khớp tuyệt đối.
 
 \begin{table}[H]
 \centering
@@ -180,9 +180,9 @@ Trong khi lịch sử dừng ở 31/08/2026, luồng tháng 09/2026 tiếp tục
 \toprule
 \textbf{Chỉ số} & \textbf{Live View} & \textbf{File nguồn} \\
 \midrule
-Khách truy cập trong 30 phút gần nhất & 8 & 8 \\
-Khách truy cập / phiên trong ngày & 224 / 231 & 224 / 231 \\
-Đơn hàng & 25 & 25 \\
+Khách truy cập trong \num{30} phút gần nhất & \num{8} & \num{8} \\
+Khách truy cập / phiên trong ngày & \num{224} / \num{231} & \num{224} / \num{231} \\
+Đơn hàng & \num{25} & \num{25} \\
 Doanh thu gộp (VND) & \num{60324000} & \num{60324000} \\
 Hoàn tiền (VND) & \num{6805000} & \num{6805000} \\
 Doanh thu ròng (VND) & \num{53519000} & \num{53519000} \\
@@ -190,17 +190,17 @@ Doanh thu ròng (VND) & \num{53519000} & \num{53519000} \\
 \end{tabular}
 \end{table}
 
-Cảnh báo (BR-03), giải ngân (BR-04) và mô phỏng (BR-05) cố ý dựa trên số liệu đã kiểm chứng của \texttt{campaign\_performance\_daily}, vì chi phí quảng cáo chỉ có ở nhánh lô. Ba loại quy tắc được hỗ trợ là vượt ngân sách, chi phí tăng đột biến so với ngày trước và tỷ trọng hoàn tiền; mỗi lần cảnh báo lưu kèm toán hạng, ngưỡng, cửa sổ thời gian và mã release làm bằng chứng. Phép mô phỏng tính doanh thu ròng dự kiến theo ROAS ròng lịch sử của từng chiến dịch và ghi rõ giả định ``kịch bản tuyến tính, không phải dự báo''.
+Cảnh báo (BR-03), giải ngân (BR-04) và mô phỏng (BR-05) chủ đích sử dụng số liệu đã kiểm chứng của \texttt{campaign\_performance\_daily}, vì chi phí quảng cáo chỉ có ở nhánh lô. Ba loại quy tắc được hỗ trợ là vượt ngân sách, chi phí tăng đột biến so với ngày trước và tỷ trọng hoàn tiền. Mỗi lần cảnh báo lưu kèm toán hạng, ngưỡng, cửa sổ thời gian và mã release làm bằng chứng. Phép mô phỏng tính doanh thu ròng dự kiến theo ROAS ròng lịch sử của từng chiến dịch và ghi rõ giả định ``kịch bản tuyến tính, không phải dự báo'' ngay trên giao diện.
 
 \subsection{Kiểm chứng và sức khỏe hệ thống (BR-06)}
 \label{sec:c4-br06}
 Màn hình Data Health cho quản trị viên thấy release đang phục vụ, lineage từ snapshot Bronze đến \texttt{proof\_digest}, kết quả kiểm chứng lại toàn bộ bảng và đối soát tài chính, cùng nút chạy thử nghiệm làm hỏng có kiểm soát đã mô tả ở Ví dụ~4. Trên release story-demo, tổng doanh thu gộp \num{73488628000}~VND và hoàn tiền \num{4329091000}~VND khớp nhau giữa \texttt{commerce\_daily} và \texttt{campaign\_performance\_daily}, cho doanh thu ròng \num{69159537000}~VND trên \num{32774} đơn hàng.
 
-\subsection{Phễu, Customer 360 và cohort (BR-07 -- BR-09)}
+\subsection{Phễu, Customer 360 và cohort (BR-07--BR-09)}
 \label{sec:c4-br07-09}
-Lớp hành trình gồm \num{298032} phiên web/app không phải bot. Kênh web có \num{198995} phiên với tỷ lệ chuyển đổi 11,9\%, ứng dụng có \num{99037} phiên với 8,5\%. Lưu lượng từ quảng cáo trả phí chiếm phần lớn (\num{219770} phiên xem trang), phần còn lại đến từ tìm kiếm tự nhiên, truy cập trực tiếp và email, chiếm 26,3\% số phiên sau quản trị. Nhịp hoạt động theo giờ Việt Nam cho thấy khung 20:00--22:00 có số phiên gấp 12,5 lần khung 02:00--04:00, cao điểm vào 21:00 thứ Bảy. Đây là thông tin hữu ích để lên lịch gửi email và chạy quảng cáo. Giá trị đơn hàng có trung vị \num{1797000}~VND và phân vị 90 là \num{4497000}~VND.
+Lớp hành trình gồm \num{298032} phiên web/app không phải bot. Kênh web có \num{198995} phiên với tỷ lệ chuyển đổi \num{11.9}\%, ứng dụng có \num{99037} phiên với \num{8.5}\%. Lưu lượng từ quảng cáo trả phí chiếm phần lớn (\num{219770} phiên xem trang), phần còn lại đến từ tìm kiếm tự nhiên, truy cập trực tiếp và email, chiếm \num{26.3}\% số phiên sau quản trị. Mức độ hoạt động theo khung giờ Việt Nam cho thấy khung 20:00--22:00 có số phiên gấp \num{12.5} lần khung 02:00--04:00, cao điểm vào 21:00 thứ Bảy. Thông tin này hỗ trợ việc lên lịch gửi email và chạy quảng cáo. Giá trị đơn hàng có trung vị \num{1797000}~VND và phân vị 90 là \num{4497000}~VND.
 
-Ở góc độ sản phẩm (Hình~\ref{fig:products}), Thể thao và Làm đẹp dẫn đầu doanh thu gộp; máy tính để bàn và máy tính bảng tạo ra phần lớn doanh thu dù lưu lượng di động không nhỏ. Màn hình Customers cung cấp \num{748} dòng cohort theo tháng (các cohort từ 2023 đến 2026), hồ sơ Customer 360 với dòng thời gian hoạt động, phân đoạn RFM có lưu phiên bản và danh sách cơ hội như khách có nguy cơ rời bỏ (đã mua nhưng không quay lại từ 30 ngày) hoặc khách bỏ giỏ hàng.
+Ở góc độ sản phẩm (Hình~\ref{fig:products}), Thể thao và Làm đẹp dẫn đầu doanh thu gộp, còn máy tính để bàn và máy tính bảng tạo ra phần lớn doanh thu dù lưu lượng di động không nhỏ. Màn hình Customers cung cấp \num{748} dòng cohort theo tháng (các cohort từ 2023 đến 2026), hồ sơ Customer 360 với dòng thời gian hoạt động, phân đoạn RFM có lưu phiên bản và danh sách cơ hội như khách có nguy cơ rời bỏ (đã mua nhưng không quay lại từ \num{30} ngày) hoặc khách bỏ giỏ hàng.
 
 \begin{figure}[H]
 \centering
@@ -209,8 +209,9 @@ Lớp hành trình gồm \num{298032} phiên web/app không phải bot. Kênh we
 \begin{axis}[
     name=cat, xbar, width=0.39\textwidth, height=5.4cm, bar width=8pt,
     xmin=0, xmax=21, xlabel={Doanh thu gộp theo ngành hàng (tỷ VND)},
-    ytick={1,2,3,4,5}, yticklabels={Thời trang,Gia dụng,Điện tử,Làm đẹp,Thể thao}, 
-    nodes near coords, nodes near coords align={horizontal},
+    ytick={1,2,3,4,5}, yticklabels={Thời trang,Gia dụng,Điện tử,Làm đẹp,Thể thao},
+    nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=2, use comma]{\pgfplotspointmeta}},
+    nodes near coords align={horizontal},
     every node near coord/.append style={font=\scriptsize},
     tick label style={font=\footnotesize}, label style={font=\footnotesize},
     axis x line*=bottom, axis y line*=left, enlarge y limits=0.15]
@@ -220,8 +221,9 @@ Lớp hành trình gồm \num{298032} phiên web/app không phải bot. Kênh we
     at={(cat.outer east)}, anchor=outer west, xshift=0.8cm,
     xbar, width=0.39\textwidth, height=5.4cm, bar width=8pt,
     xmin=0, xmax=36, xlabel={Doanh thu gộp theo thiết bị (tỷ VND)},
-    ytick={1,2,3,4}, yticklabels={Không rõ,Di động,Máy tính bảng,Máy tính}, 
-    nodes near coords, nodes near coords align={horizontal},
+    ytick={1,2,3,4}, yticklabels={Không rõ,Di động,Máy tính bảng,Máy tính},
+    nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=2, use comma]{\pgfplotspointmeta}},
+    nodes near coords align={horizontal},
     every node near coord/.append style={font=\scriptsize},
     tick label style={font=\footnotesize}, label style={font=\footnotesize},
     axis x line*=bottom, axis y line*=left, enlarge y limits=0.2]
@@ -232,7 +234,7 @@ Lớp hành trình gồm \num{298032} phiên web/app không phải bot. Kênh we
 \label{fig:products}
 \end{figure}
 
-Về địa lý (Hình~\ref{fig:geography}), TP.~Hồ Chí Minh và Hà Nội chiếm lần lượt 26,8\% và 25,0\% doanh thu ròng đã xác định vị trí. Khoảng \num{21,17}~tỷ VND đến từ hồ sơ ẩn danh hoặc chưa khớp được với khách hàng nên được tách riêng thành ``không xác định'' thay vì gán ngẫu nhiên cho một tỉnh thành; tổng các phần vẫn bằng đúng doanh thu ròng của Gold.
+Về địa lý (Hình~\ref{fig:geography}), TP.~Hồ Chí Minh và Hà Nội chiếm lần lượt \num{26.8}\% và \num{25.0}\% doanh thu ròng đã xác định vị trí. Khoảng \num{21,17}~tỷ VND đến từ hồ sơ ẩn danh hoặc chưa khớp được với khách hàng nên được tách riêng vào nhóm ``không xác định'' để bảo toàn tính chính xác theo địa bàn. Tổng các phần vẫn bằng đúng doanh thu ròng của Gold.
 
 \begin{figure}[H]
 \centering
@@ -241,7 +243,8 @@ Về địa lý (Hình~\ref{fig:geography}), TP.~Hồ Chí Minh và Hà Nội ch
     xbar, width=0.82\textwidth, height=8.2cm, bar width=7pt,
     xmin=0, xmax=15, xlabel={Doanh thu ròng (tỷ VND)},
     ytick={1,2,3,4,5,6,7,8,9,10,11,12,13}, yticklabels={Hạ Long,Quy Nhơn,Huế,Buôn Ma Thuột,Vũng Tàu,Nha Trang,Hải Phòng,Biên Hòa,Đà Nẵng,Cần Thơ,Thủ Dầu Một,Hà Nội,TP. Hồ Chí Minh},
-    nodes near coords, nodes near coords align={horizontal},
+    nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=2, use comma]{\pgfplotspointmeta}},
+    nodes near coords align={horizontal},
     every node near coord/.append style={font=\scriptsize},
     tick label style={font=\footnotesize}, label style={font=\footnotesize},
     axis x line*=bottom, axis y line*=left, enlarge y limits=0.05]
@@ -251,13 +254,13 @@ Về địa lý (Hình~\ref{fig:geography}), TP.~Hồ Chí Minh và Hà Nội ch
     (1.39,3) (1.36,2) (1.21,1)};
 \end{axis}
 \end{tikzpicture}
-\caption{Doanh thu ròng đã kiểm chứng theo 13 tỉnh/thành phố (khách hàng đã xác định vị trí)}
+\caption{Doanh thu ròng đã kiểm chứng theo \num{13} thành phố (khách hàng đã xác định vị trí)}
 \label{fig:geography}
 \end{figure}
 
 \subsection{Quyền riêng tư và tính lại lịch sử (BR-10)}
 \label{sec:c4-br10}
-Quản trị dữ liệu thể hiện trực tiếp trên số liệu: \num{1084} đơn hàng của khách từ chối đồng thuận phân tích không xuất hiện trong bất kỳ màn hình đã kiểm chứng nào. Hồ sơ trên giao diện chỉ hiện bút danh \texttt{profile\_ref}; phân đoạn chỉ được đánh dấu có thể kích hoạt khi khách hàng có đồng thuận marketing. Người dùng \texttt{viewer} không thấy và không gọi được các thao tác chi tiết hay vận hành; mọi quyết định truy cập nằm trong nhật ký kiểm toán. Việc tính lại lịch sử chạy cô lập qua \texttt{historical\_rebuild\_job} (Ví dụ~5) và không thay đổi release đang phục vụ.
+Quản trị dữ liệu thể hiện trực tiếp trên số liệu: \num{1084} đơn hàng của khách từ chối đồng thuận phân tích không xuất hiện trong bất kỳ màn hình đã kiểm chứng nào. Hồ sơ trên giao diện chỉ hiện mã giả danh \texttt{profile\_ref}. Phân đoạn chỉ được đánh dấu có thể kích hoạt khi khách hàng có đồng thuận marketing. Người dùng \texttt{viewer} không thấy và không gọi được các thao tác chi tiết hay vận hành, và mọi quyết định truy cập nằm trong nhật ký kiểm toán. Việc tính lại lịch sử chạy cô lập qua \texttt{historical\_rebuild\_job} (Ví dụ~5) và không thay đổi release đang phục vụ.
 
 \subsection{Tổng hợp đối chiếu yêu cầu}
 \label{sec:c4-doi-chieu}
@@ -273,16 +276,16 @@ Bảng~\ref{tab:br-trace} truy vết mỗi yêu cầu nghiệp vụ tới màn h
 \toprule
 \textbf{BR} & \textbf{Màn hình} & \textbf{API chính} & \textbf{Dữ liệu} \\
 \midrule
-BR-01 & Analysis\newline Ads & \texttt{GET /analysis/attribution}\newline \texttt{GET /analysis/journeys} & \texttt{attribution\_daily}\newline \texttt{campaign\_performance\_daily}\newline \texttt{paid\_touches} \\
-BR-02 & Overview\newline Live & \texttt{GET /dashboard}\newline \texttt{GET /live/view} & \texttt{marketpulse\_live.*} \\
-BR-03 & Overview & \texttt{GET/POST /alert-rules}\newline \texttt{POST /alerts/evaluate} & \texttt{campaign\_performance\_daily}\newline bảng cảnh báo PostgreSQL \\
-BR-04 & Overview & \texttt{GET /budget-pacing/\{campaign\_id\}} & \texttt{campaign\_settings}\newline \texttt{campaign\_performance\_daily} \\
-BR-05 & Overview & \texttt{POST /budget-simulation} & \texttt{campaign\_performance\_daily} \\
-BR-06 & Data Health & \texttt{POST /ops/quality/check}\newline \texttt{POST /ops/quality/probe} & release, \texttt{certified\_bundles}\newline \texttt{quality\_reports} \\
-BR-07 & Analysis & \texttt{GET /analysis/funnel} & \texttt{funnel\_daily} \\
-BR-08 & Customers\newline Email\newline Insights & \texttt{GET /lifecycle/profiles}\newline \texttt{GET /lifecycle/segments}\newline \texttt{GET /lifecycle/email-engagement}\newline \texttt{GET /insights/activity} & \texttt{customer\_360}\newline \texttt{mp\_journey\_*.events}\newline \texttt{segment\_revisions} \\
-BR-09 & Customers\newline Products\newline Geography & \texttt{GET /lifecycle/cohorts}\newline \texttt{GET /insights/products}\newline \texttt{GET /insights/geography} & \texttt{cohort\_retention}\newline \texttt{commerce\_daily}\newline \texttt{customers} \\
-BR-10 & Toàn bộ & \texttt{POST /auth/login}\newline \texttt{PUT /ops/users/\{id\}} & \texttt{auth\_*}, \texttt{access\_audit}\newline Silver đã quản trị \\
+BR-01 & Analysis\newline Ads & \texttt{GET~/analysis/attribution}\newline \texttt{GET~/analysis/journeys} & \texttt{attribution\_daily}\newline \texttt{campaign\_performance\_daily}\newline \texttt{paid\_touches} \\
+BR-02 & Overview\newline Live & \texttt{GET~/dashboard}\newline \texttt{GET~/live/view} & \texttt{marketpulse\_live.*} \\
+BR-03 & Overview & \texttt{GET/POST~/alert-rules}\newline \texttt{POST~/alerts/evaluate} & \texttt{campaign\_performance\_daily}\newline bảng cảnh báo PostgreSQL \\
+BR-04 & Overview & \texttt{GET~/budget-pacing/\{campaign\_id\}} & \texttt{campaign\_settings}\newline \texttt{campaign\_performance\_daily} \\
+BR-05 & Overview & \texttt{POST~/budget-simulation} & \texttt{campaign\_performance\_daily} \\
+BR-06 & Data Health & \texttt{POST~/ops/quality/check}\newline \texttt{POST~/ops/quality/probe} & release, \texttt{certified\_bundles}\newline \texttt{quality\_reports} \\
+BR-07 & Analysis & \texttt{GET~/analysis/funnel} & \texttt{funnel\_daily} \\
+BR-08 & Customers\newline Email\newline Insights & \texttt{GET~/lifecycle/profiles}\newline \texttt{GET~/lifecycle/segments}\newline \texttt{GET~/lifecycle/email-engagement}\newline \texttt{GET~/insights/activity} & \texttt{customer\_360}\newline \texttt{mp\_journey\_*.events}\newline \texttt{segment\_revisions} \\
+BR-09 & Customers\newline Products\newline Geography & \texttt{GET~/lifecycle/cohorts}\newline \texttt{GET~/insights/products}\newline \texttt{GET~/insights/geography} & \texttt{cohort\_retention}\newline \texttt{commerce\_daily}\newline \texttt{customers} \\
+BR-10 & Toàn bộ & \texttt{POST~/auth/login}\newline \texttt{PUT~/ops/users/\{user\_id\}} & \texttt{auth\_*}, \texttt{access\_audit}\newline Silver đã quản trị \\
 \bottomrule
 \end{tabularx}
 \end{table}

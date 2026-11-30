@@ -1,4 +1,4 @@
-% Hình 3.1 — Topology chuỗi toán tử của job Flink marketpulse-stream-v1
+% Hình 3.1: Topology chuỗi toán tử của job Flink marketpulse-stream-v1
 \begin{tikzpicture}[op/.style={mpbox=36mm, font=\footnotesize, minimum height=16mm}]
   % Hàng 1: đọc, kiểm tra, khử trùng lặp, phân loại trễ
   \node[op] (src)  at (0,0)    {\textbf{raw-kafka-source}\\ 3 topic \texttt{raw}\\ watermark 5 phút};
