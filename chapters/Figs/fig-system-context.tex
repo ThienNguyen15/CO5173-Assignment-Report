@@ -1,4 +1,4 @@
-% Hình 1.1 — Bối cảnh hệ thống và luồng giá trị của MarketPulse 360
+% Hình 1.1: Bối cảnh hệ thống và luồng xử lý, khai thác dữ liệu của MarketPulse 360
 \begin{tikzpicture}[node distance=2.5mm]
   % Cột 1: nguồn dữ liệu
   \node[mpbox=40mm] (ads) {\textbf{Báo cáo quảng cáo}\\ Google, Meta,\\ TikTok, Shopee};
@@ -14,8 +14,8 @@
   % Cột 2: giải pháp
   \node[mphead=58mm, right=14mm of ads.north east, anchor=north west] (core) {MarketPulse 360};
   \node[mpbox=58mm, below=of core] (stream) {\textbf{Nhánh luồng}\\ Kafka $\rightarrow$ Flink\\ số liệu trực tiếp trong vài giây};
-  \node[mpbox=58mm, below=of stream] (batch) {\textbf{Nhánh lô}\\ Spark, Iceberg, Dagster\\ lịch sử Bronze -- Silver -- Gold};
-  \node[mpbox=58mm, below=of batch] (cert) {\textbf{Kiểm chứng}\\ dbt tests và đối soát tài chính\\ chỉ công bố release đúng từng đồng};
+  \node[mpbox=58mm, below=of stream] (batch) {\textbf{Nhánh lô}\\ Spark, Iceberg, Dagster\\ lịch sử Bronze $\rightarrow$ Silver $\rightarrow$ Gold};
+  \node[mpbox=58mm, below=of batch] (cert) {\textbf{Kiểm chứng}\\ dbt tests và đối soát tài chính\\ chỉ công bố release đã đối soát};
   \node[mpbox=58mm, below=of cert] (serve) {\textbf{Phục vụ}\\ ClickHouse, PostgreSQL\\ số liệu đã kiểm chứng và trực tiếp};
   \begin{scope}[on background layer]
     \node[mpzone, fit=(core)(serve)] (mp) {};

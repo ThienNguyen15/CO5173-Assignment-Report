@@ -1,7 +1,7 @@
-% Hình 3.3 — Kiểm chứng bản phát hành cô lập và công bố nguyên tử
+% Hình 3.3: Kiểm chứng bản phát hành cô lập và công bố nguyên tử
 \begin{tikzpicture}[node distance=5mm, s/.style={mpbox=37mm, minimum height=19mm}]
   % Hàng 1: chuẩn bị và dựng ứng viên
-  \node[s] (p1) {\textbf{1. Phiếu chuẩn bị}\\ ghim snapshot Bronze\\ \texttt{identity} = SHA-256};
+  \node[s] (p1) {\textbf{1. Biên nhận chuẩn bị}\\ ghim snapshot Bronze\\ \texttt{identity} = SHA-256};
   \node[s, right=of p1] (p2) {\textbf{2. Xuất snapshot}\\ file JSON + manifest\\ có checksum, lưu MinIO};
   \node[s, right=of p2] (p3) {\textbf{3. Nạp ứng viên}\\ CSDL \texttt{mp\_release\_*}\\ 8 bảng \texttt{raw\_*}};
   \node[s, right=of p3] (p4) {\textbf{4. dbt build}\\ 9 mô hình\\ 31 bài kiểm thử};
